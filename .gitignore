@@ -1,0 +1,17 @@
+# Secrets — NEVER commit the real .env
+.env
+
+# Java / Maven build output
+target/
+
+# Node / Angular dependencies
+node_modules/
+
+# IntelliJ IDEA
+.idea/
+
+# VS Code
+.vscode/
+
+# Log files
+*.log
