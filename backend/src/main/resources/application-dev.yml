@@ -1,8 +1,14 @@
 # Dev profile — override only dev-specific settings.
-# Seed data is handled via V2__seed_dev_data.sql (Phase 2).
+# Seed data is created by DevDataSeeder (dev profile only).
 spring:
   flyway:
     locations: classpath:db/migration
+
+eventify:
+  seed:
+    # Shared password for all dev seed accounts (PRD §9.4).
+    # Override with the SEED_PASSWORD environment variable if desired.
+    password: ${SEED_PASSWORD:ChangeMe123}
 
 logging:
   level:
