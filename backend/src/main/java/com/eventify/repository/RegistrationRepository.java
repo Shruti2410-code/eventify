@@ -36,10 +36,11 @@ public interface RegistrationRepository extends JpaRepository<Registration, Long
     @Query("SELECT COUNT(r) > 0 FROM Registration r " +
            "JOIN r.event e " +
            "WHERE r.user.id = :userId " +
-           "AND r.status = 'REGISTERED' " +
+           "AND r.status = :status " +
            "AND r.event.id <> :excludeEventId " +
            "AND e.startTime < :end AND e.endTime > :start")
     boolean existsStudentScheduleConflict(@Param("userId") Long userId,
+                                          @Param("status") RegistrationStatus status,
                                           @Param("start") Instant start,
                                           @Param("end") Instant end,
                                           @Param("excludeEventId") Long excludeEventId);

@@ -22,27 +22,24 @@ public interface VenueBookingRepository extends JpaRepository<VenueBooking, Long
     /**
      * Placeholder query method for venue overlap lookup — signature required by
      * {@link com.eventify.service.ConflictService} (PRD §7.1).
-     * The developer must verify/extend the JPQL to meet the concurrency-safety
-     * requirement (pessimistic write lock on venue row inside the transaction).
-     * <p>
-     * Returns all ACTIVE bookings for the given venue whose [start, end) range
-     * overlaps [start, end), excluding the booking belonging to excludeEventId.
-     * Half-open interval: A.start &lt; B.end AND A.end &gt; B.start.
+     *
+     * <p>The developer must implement the real lookup with half-open overlap
+     * ({@code A.start < B.end AND A.end > B.start}), ACTIVE bookings only,
+     * ignoring {@code excludeEventId} when it is null, and must take a
+     * pessimistic write lock on the venue row for concurrency safety.
      */
-    @Query("SELECT vb FROM VenueBooking vb " +
-           "WHERE vb.venue.id = :venueId " +
-           "AND vb.status = :status " +
-           "AND vb.event.id <> :excludeEventId " +
-           "AND vb.startTime < :end AND vb.endTime > :start")
-    List<VenueBooking> findOverlappingBookings(@Param("venueId") Long venueId,
-                                               @Param("status") BookingStatus status,
-                                               @Param("start") Instant start,
-                                               @Param("end") Instant end,
-                                               @Param("excludeEventId") Long excludeEventId);
+    // TODO(DEV): implement per PRD §7.1
+    default List<VenueBooking> findOverlappingBookings(Long venueId,
+                                                       BookingStatus status,
+                                                       Instant start,
+                                                       Instant end,
+                                                       Long excludeEventId) {
+        throw new UnsupportedOperationException("TODO(DEV): implement per PRD §7.1");
+    }
 
     /**
-     * Returns bookings for the given venue on a specific day.
-     * Used by {@code /api/venues/{id}/availability} endpoint (PRD §8.3).
+     * Returns active bookings for the given venue that intersect a day.
+     * Used by {@code GET /api/venues/{id}/availability} (PRD §8.3).
      */
     @Query("SELECT vb FROM VenueBooking vb " +
            "WHERE vb.venue.id = :venueId " +

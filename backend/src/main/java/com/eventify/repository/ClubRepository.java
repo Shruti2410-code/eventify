@@ -15,4 +15,6 @@ public interface ClubRepository extends JpaRepository<Club, Long> {
     List<Club> findAllByActiveTrue();
 
     boolean existsByName(String name);
+
+    boolean existsByNameAndIdNot(String name, Long id);
 }

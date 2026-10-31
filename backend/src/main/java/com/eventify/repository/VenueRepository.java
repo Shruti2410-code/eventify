@@ -15,4 +15,6 @@ public interface VenueRepository extends JpaRepository<Venue, Long> {
     List<Venue> findAllByActiveTrue();
 
     boolean existsByName(String name);
+
+    boolean existsByNameAndIdNot(String name, Long id);
 }
