@@ -6,6 +6,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -21,6 +22,8 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
     long countByEventId(Long eventId);
 
     Page<Attendance> findAllByEventId(Long eventId, Pageable pageable);
+
+    List<Attendance> findAllByEventIdOrderByMarkedAtAsc(Long eventId);
 
     Page<Attendance> findAllByUserId(Long userId, Pageable pageable);
 }

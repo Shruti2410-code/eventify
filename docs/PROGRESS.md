@@ -179,6 +179,77 @@
 - Real JPQL execution of the schedule-clash and paged registration queries.
 - End-to-end HTTP register/cancel/list flows and Swagger visibility.
 
+## Phase 5: Attendance (completed)
+
+### Built
+- `AttendanceTokenService` interface exactly as PRD §7.2 plus
+  `AttendanceTokenServiceImpl` placeholder: `generate` returns `"DEV-" + eventId`,
+  `validate` parses that and returns the id with no expiry, and a WARN is logged at
+  startup. The placeholder does not read `QR_HMAC_SECRET`.
+- `GET /api/events/{id}/attendance/qr` — club ADMIN of the event's club or
+  SUPER_ADMIN; event must be PUBLISHED. Returns `AttendanceQrResponse` with the
+  token, a ZXing-rendered PNG as raw Base64, `expiresAt` (end of the current
+  rotation window) and `refreshInSeconds` from
+  `eventify.attendance.qr-rotation-seconds`.
+- `POST /api/attendance/mark` (STUDENT) — validates the token, requires a
+  PUBLISHED event and a `REGISTERED` registration, enforces the configurable
+  attendance window, and inserts `QR` attendance idempotently (returns the
+  existing row if present). The student always comes from the JWT.
+- `POST /api/events/{id}/attendance/manual` — club ADMIN/SUPER_ADMIN; event must
+  be PUBLISHED or COMPLETED; the target user must have a `REGISTERED`
+  registration; creates `MANUAL` attendance with `marked_by`.
+- `GET /api/events/{id}/attendance` — club ADMIN/SUPER_ADMIN; returns
+  `registeredCount`, `attendedCount` and a paged `AttendanceDto` list.
+- `GET /api/me/attendance` (STUDENT) — paged own attendance history.
+- `GET /api/events/{id}/attendance/export` — CSV download with columns
+  `name,roll number,department,year,email,marked_at,method`; values are quoted
+  when needed, quotes are doubled, and cells starting with `=`, `+`, `-` or `@`
+  are prefixed with `'` to prevent formula injection.
+
+### Tests (Phase 5)
+- `AttendanceServiceTest` (17) — QR generation, PUBLISHED-only rule, club
+  ownership, unregistered/cancelled student rejection, window closed before and
+  after, idempotent QR mark, QR insert contents, manual mark (PUBLISHED and
+  COMPLETED), DRAFT rejection, manual unregistered rejection, summary counts,
+  own history and CSV export.
+- `CsvUtilsTest` (8) — null/plain values, commas, quotes, CR/LF, all four
+  formula triggers and combined formula+comma/quote cases.
+
+## Phase 6: Certificates (completed)
+
+### Built
+- `CertificateSignatureService` interface exactly as PRD §7.3 plus
+  `CertificateSignatureServiceImpl` placeholder: `newCode` returns a random UUID,
+  `sign` returns `"DEV"`, `verify` returns true, and a WARN is logged at startup.
+  The placeholder does not read `CERT_HMAC_SECRET`.
+- `POST /api/events/{id}/certificates/generate` — club ADMIN/SUPER_ADMIN; event
+  must be COMPLETED; certificates are created only from `attendance` rows,
+  idempotently, returning `{created, alreadyExisted}`. Registered-but-absent
+  students are never considered.
+- `GET /api/events/{id}/certificates` (club ADMIN/SUPER_ADMIN, paged) and
+  `GET /api/me/certificates` (STUDENT, paged).
+- `POST /api/certificates/{id}/revoke` — club ADMIN/SUPER_ADMIN; sets `REVOKED`,
+  `revoked_at` and `revoked_reason`.
+- `GET /api/certificates/{id}/download` — owner, club ADMIN of the event's club
+  or SUPER_ADMIN. A student cannot download a REVOKED certificate or another
+  student's certificate. PDF is rendered on demand with OpenPDF, A4 landscape,
+  including title, student name, roll number, event title, club, event date,
+  venue, issue date, certificate code text, a ZXing QR for
+  `{FRONTEND_BASE_URL}/verify/{code}?sig={sign(code)}`, and the footer
+  `Verify at {FRONTEND_BASE_URL}/verify`.
+- `GET /api/public/certificates/verify/{code}?sig=...` — public. Invalid
+  signature or unknown code returns HTTP 200 with `valid=false` and null fields;
+  a known certificate returns `valid=true` with its `ISSUED`/`REVOKED` status.
+  Email and roll number are never included.
+
+### Tests (Phase 6)
+- `CertificateServiceTest` (16) — attendees-only generation, COMPLETED-only rule,
+  club ownership, idempotent generation, listing, revoke, download permissions
+  (owner, revoked owner, other student, club admin, SUPER_ADMIN), and public
+  verification for issued/revoked/unknown/bad-signature/missing-signature.
+- `CertificatePdfServiceTest` (1) — renders a non-empty A4-landscape PDF with the
+  OpenPDF/ZXing stack.
+
 ## Placeholders still active
 - `ConflictServiceImpl` — no-op; WARN logged at startup. Developer must implement
   §7.1.
@@ -187,16 +258,55 @@
 - `EventRepository.existsClubConflict` — a pre-existing query from Phase 1 remains
   in the repository but is not called by `ConflictServiceImpl`. Conflict detection
   is still not wired into the application.
-- `AttendanceTokenService` and `CertificateSignatureService` have not been created
-  yet (Phase 5/6).
+- `AttendanceTokenServiceImpl` — `"DEV-" + eventId`, no HMAC/expiry/rotation;
+  WARN logged at startup. Developer must implement §7.2.
+- `CertificateSignatureServiceImpl` — UUID code, `"DEV"` signature, `verify`
+  always true; WARN logged at startup. Developer must implement §7.3.
 
-## Build result (Phases 3 + 4)
+## Build result (Phases 5 + 6)
 - Command: `backend\mvnw.cmd -f backend\pom.xml clean verify`
 - Result: **BUILD SUCCESS**
-- Tests: **58 run, 0 failures, 0 errors, 0 skipped**
-- No dependencies were added to `pom.xml`.
+- Tests: **100 run, 0 failures, 0 errors, 0 skipped** (58 existing + 42 new)
+- Dependencies added: `com.google.zxing:core:3.5.4`,
+  `com.google.zxing:javase:3.5.4`, `com.github.librepdf:openpdf:2.0.3`.
 
-## Assumptions / deviations
+## Not tested (Phases 5 + 6)
+- Application startup against MySQL, Flyway migration and Hibernate `validate`
+  (the application was intentionally not started and no database was used).
+- Real HTTP calls for every new endpoint, Bean Validation error shapes, security
+  annotations, CORS and Swagger visibility.
+- Real JPQL execution of the new attendance list/export repository methods.
+- Scanning the generated QR images with a camera or decoding the QR embedded in
+  the PDF (tests only check the PNG signature and that a PDF is produced).
+- Visual layout of the PDF and font rendering of non-ASCII names.
+- Real HMAC token expiry/rotation and certificate signature verification
+  (developer-owned placeholders).
+- Concurrent double-mark/double-generate race behaviour; the unique DB
+  constraints are the final guard, but no concurrent integration test was run.
+
+## Assumptions / deviations (Phases 5 + 6)
+- `AttendanceQrResponse.qrImageBase64` is the raw Base64 PNG (no
+  `data:image/png;base64,` prefix).
+- `AttendanceQrResponse.expiresAt` is the end of the current rotation window
+  computed from `qr-rotation-seconds`.
+- The attendance list response is a flattened object:
+  `{registeredCount, attendedCount, content, page, size, totalElements, totalPages}`
+  so the paged part keeps the PRD §8.1 shape.
+- Manual attendance is idempotent too: if a row already exists it is returned
+  unchanged, matching PRD §6.5.
+- Event-not-published attendance operations use `INVALID_EVENT_STATE` (409);
+  certificate generation on a non-COMPLETED event uses
+  `CERTIFICATE_NOT_ELIGIBLE` (403), as listed in PRD §8.2.
+- `VerifyCertificateResponse.eventDate` is the event `startTime` as an ISO-8601
+  UTC `Instant`; the PDF displays dates in `Asia/Kolkata`.
+- A revoked certificate verifies as `valid=true` with `status=REVOKED`; only an
+  unknown code or bad/missing signature produces `valid=false`.
+- PDF QR/signature URLs use `FRONTEND_BASE_URL` with trailing slashes removed.
+- `CertificateDto` always includes the user summary, including in the student's
+  own list, because §8.4 defines one `CertificateDto`.
+
+
+## Assumptions / deviations (Phases 2–4)
 - Club member list returns existing `UserDto` entries because PRD §8.4 defines no
   separate club-member DTO.
 - `cancel` accepts the optional `{ "reason": "..." }` body, but the reason is only
