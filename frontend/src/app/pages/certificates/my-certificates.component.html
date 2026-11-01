@@ -1,0 +1,96 @@
+<div class="page-header">
+  <div>
+    <h1>My certificates</h1>
+    <p class="muted">
+      Certificates are issued for events you attended. Revoked certificates cannot be downloaded.
+    </p>
+  </div>
+</div>
+
+@if (loading()) {
+  <div class="loading-state">
+    <mat-spinner diameter="40" />
+    <p>Loading certificates…</p>
+  </div>
+} @else if (errorMessage()) {
+  <div class="error-banner" role="alert">
+    <span>{{ errorMessage() }}</span>
+    <button mat-stroked-button type="button" (click)="retry()">Retry</button>
+  </div>
+} @else if (!pageData()?.content?.length) {
+  <div class="empty-state">
+    <h2>No certificates yet</h2>
+    <p>
+      After you attend an event, the organiser can generate your certificate. It will appear here.
+    </p>
+  </div>
+} @else {
+  <div class="certificate-list">
+    @for (certificate of pageData()?.content ?? []; track certificate.id) {
+      <mat-card
+        appearance="outlined"
+        class="certificate-card"
+        [class.revoked]="certificate.status === 'REVOKED'"
+      >
+        <mat-card-content>
+          <div class="card-head">
+            <div>
+              <h2>{{ certificate.eventTitle }}</h2>
+              <p class="club">{{ certificate.clubName }}</p>
+            </div>
+            <span class="status-badge" [class.status-revoked]="certificate.status === 'REVOKED'">
+              {{ certificate.status }}
+            </span>
+          </div>
+
+          <dl class="certificate-meta">
+            <div>
+              <dt>Issued</dt>
+              <dd>{{ formatDateTime(certificate.issuedAt) }}</dd>
+            </div>
+            <div>
+              <dt>Certificate code</dt>
+              <dd class="code">{{ certificate.certificateCode }}</dd>
+            </div>
+          </dl>
+
+          @if (certificate.status === 'REVOKED') {
+            <p class="revoked-note">
+              This certificate has been revoked by the issuing club and is no longer available for
+              download.
+            </p>
+          }
+        </mat-card-content>
+
+        @if (certificate.status === 'ISSUED') {
+          <mat-card-actions align="end">
+            <button
+              mat-flat-button
+              color="primary"
+              type="button"
+              [disabled]="downloadingId() !== null"
+              (click)="download(certificate)"
+            >
+              @if (downloadingId() === certificate.id) {
+                <mat-spinner diameter="18" />
+                <span>Downloading…</span>
+              } @else {
+                <span>Download PDF</span>
+              }
+            </button>
+          </mat-card-actions>
+        }
+      </mat-card>
+    }
+  </div>
+
+  <mat-paginator
+    [length]="pageData()?.totalElements ?? 0"
+    [pageSize]="pageSize"
+    [pageIndex]="pageIndex()"
+    [hidePageSize]="true"
+    [showFirstLastButtons]="true"
+    (page)="onPage($event)"
+    aria-label="Certificate pages"
+  />
+}

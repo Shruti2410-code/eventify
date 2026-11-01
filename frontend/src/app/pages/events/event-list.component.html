@@ -1,0 +1,130 @@
+<div class="page-header">
+  <div>
+    <h1>Events</h1>
+    <p class="muted">Discover what is happening on campus.</p>
+  </div>
+</div>
+
+<mat-card appearance="outlined" class="filters-card">
+  <mat-card-content>
+    <form [formGroup]="form" (ngSubmit)="applyFilters()" class="filters-grid">
+      <mat-form-field appearance="outline" class="search-field">
+        <mat-label>Search events</mat-label>
+        <input matInput formControlName="q" placeholder="Title or description" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Club</mat-label>
+        <mat-select formControlName="clubId">
+          <mat-option [value]="null">All clubs</mat-option>
+          @for (club of clubs(); track club.id) {
+            <mat-option [value]="club.id">{{ club.name }}</mat-option>
+          }
+        </mat-select>
+        @if (clubsError()) {
+          <mat-hint class="warn-hint">{{ clubsError() }}</mat-hint>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Category</mat-label>
+        <mat-select formControlName="category">
+          <mat-option value="">All categories</mat-option>
+          @for (category of categories; track category.value) {
+            <mat-option [value]="category.value">{{ category.label }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>From date</mat-label>
+        <input matInput type="date" formControlName="from" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>To date</mat-label>
+        <input matInput type="date" formControlName="to" />
+      </mat-form-field>
+
+      <div class="filter-actions">
+        <mat-checkbox formControlName="upcoming">Upcoming only</mat-checkbox>
+        <div class="button-row">
+          <button mat-flat-button color="primary" type="submit">Apply</button>
+          <button mat-button type="button" (click)="resetFilters()">Clear</button>
+        </div>
+      </div>
+    </form>
+  </mat-card-content>
+</mat-card>
+
+@if (loading()) {
+  <div class="loading-state">
+    <mat-spinner diameter="40" />
+    <p>Loading events…</p>
+  </div>
+} @else if (errorMessage()) {
+  <div class="error-banner" role="alert">
+    <span>{{ errorMessage() }}</span>
+    <button mat-stroked-button type="button" (click)="applyFilters()">Retry</button>
+  </div>
+} @else if (!pageData()?.content?.length) {
+  <div class="empty-state">
+    <h2>No events found</h2>
+    <p>Try clearing the filters or searching for something else.</p>
+    <button mat-stroked-button type="button" (click)="resetFilters()">Clear filters</button>
+  </div>
+} @else {
+  <div class="event-grid">
+    @for (event of pageData()?.content ?? []; track event.id) {
+      <mat-card appearance="outlined" class="event-card">
+        <mat-card-header>
+          <mat-card-title>{{ event.title }}</mat-card-title>
+          <mat-card-subtitle>{{ event.club.name }}</mat-card-subtitle>
+        </mat-card-header>
+
+        <mat-card-content>
+          <div class="chip-row">
+            <span class="chip">{{ categoryLabel(event.category) }}</span>
+            @if (event.status === 'COMPLETED') {
+              <span class="chip chip-muted">Completed</span>
+            }
+          </div>
+
+          <div class="meta-row">
+            <span class="meta-label">Venue</span>
+            <span
+              >{{ event.venue.name }}
+              @if (event.venue.building) {
+                · {{ event.venue.building }}
+              }
+            </span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-label">When</span>
+            <span>{{ formatDateTime(event.startTime) }}</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-label">Seats left</span>
+            <span [class.seats-full]="seatsLeft(event) === 0">
+              {{ seatsLeft(event) === 0 ? 'Full' : seatsLeft(event) + ' of ' + event.capacity }}
+            </span>
+          </div>
+        </mat-card-content>
+
+        <mat-card-actions align="end">
+          <a mat-button color="primary" [routerLink]="['/events', event.id]"> View details </a>
+        </mat-card-actions>
+      </mat-card>
+    }
+  </div>
+
+  <mat-paginator
+    [length]="totalElements()"
+    [pageSize]="pageSize"
+    [pageIndex]="pageIndex()"
+    [hidePageSize]="true"
+    [showFirstLastButtons]="true"
+    (page)="onPage($event)"
+    aria-label="Event pages"
+  />
+}

@@ -1,0 +1,67 @@
+<div class="verify-page">
+  <div class="auth-brand">
+    <span class="brand-mark">Eventify</span>
+    <span class="brand-note">Certificate verification</span>
+  </div>
+
+  <mat-card appearance="outlined" class="verify-card">
+    <mat-card-content>
+      <h1>Certificate verification</h1>
+
+      @if (loading()) {
+        <div class="loading-state">
+          <mat-spinner diameter="36" />
+          <p>Checking this certificate…</p>
+        </div>
+      } @else if (errorMessage()) {
+        <div class="error-banner" role="alert">{{ errorMessage() }}</div>
+        <button mat-stroked-button type="button" (click)="verify()">Try again</button>
+      } @else {
+        <div
+          class="verdict"
+          [class.verdict-valid]="verdict() === 'VALID'"
+          [class.verdict-revoked]="verdict() === 'REVOKED'"
+          [class.verdict-invalid]="verdict() === 'INVALID'"
+        >
+          <span class="verdict-label">{{ verdictTitle() }}</span>
+          @if (verdict() === 'VALID') {
+            <p>This certificate is valid and was issued by Eventify.</p>
+          } @else if (verdict() === 'REVOKED') {
+            <p>This certificate has been revoked by the issuing club.</p>
+          } @else {
+            <p>
+              This certificate could not be verified. Check the link or contact the event organiser.
+            </p>
+          }
+        </div>
+
+        @if (verdict() !== 'INVALID' && result(); as certificate) {
+          <dl class="certificate-details">
+            <div>
+              <dt>Holder</dt>
+              <dd>{{ certificate.holderName ?? '—' }}</dd>
+            </div>
+            <div>
+              <dt>Event</dt>
+              <dd>{{ certificate.eventTitle ?? '—' }}</dd>
+            </div>
+            <div>
+              <dt>Club</dt>
+              <dd>{{ certificate.clubName ?? '—' }}</dd>
+            </div>
+            <div>
+              <dt>Event date</dt>
+              <dd>{{ formatDate(certificate.eventDate) }}</dd>
+            </div>
+            <div>
+              <dt>Issued</dt>
+              <dd>{{ formatDateTime(certificate.issuedAt) }}</dd>
+            </div>
+          </dl>
+        }
+      }
+    </mat-card-content>
+  </mat-card>
+
+  <p class="verify-note">Times are shown in Asia/Kolkata (IST).</p>
+</div>

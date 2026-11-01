@@ -1,0 +1,101 @@
+<div class="page-header">
+  <div>
+    <h1>Scan attendance</h1>
+    <p class="muted">Point your camera at the rotating QR code shown by the event organiser.</p>
+  </div>
+</div>
+
+<div class="scan-layout">
+  <mat-card appearance="outlined" class="scanner-card">
+    <mat-card-content>
+      <h2>Camera scanner</h2>
+
+      @if (!secureContext) {
+        <div class="warning-banner" role="alert">
+          Camera access requires a secure context (HTTPS or localhost). Open this page over HTTPS or
+          on localhost to scan a QR code.
+        </div>
+      } @else if (!cameraSupported) {
+        <div class="warning-banner" role="alert">
+          This browser does not expose a camera API, so QR scanning is unavailable on this device.
+        </div>
+      }
+
+      @if (result()) {
+        <div class="success-banner" role="status">
+          <strong>Attendance marked</strong>
+          <p>
+            {{ result()?.user?.name }} — event #{{ result()?.eventId }} at
+            {{ formatDateTime(result()?.markedAt ?? '') }}
+          </p>
+          <p class="method">Method: {{ result()?.method }}</p>
+        </div>
+        <button mat-flat-button color="primary" type="button" (click)="scanAgain()">
+          Scan another QR
+        </button>
+      } @else if (errorMessage()) {
+        <div class="error-banner" role="alert">
+          @if (errorCode()) {
+            <strong>{{ errorCode() }}</strong>
+          }
+          <p>{{ errorMessage() }}</p>
+        </div>
+        <button mat-flat-button color="primary" type="button" (click)="scanAgain()">
+          Try again
+        </button>
+      } @else if (processing()) {
+        <div class="loading-state">
+          <mat-spinner diameter="40" />
+          <p>Marking attendance…</p>
+        </div>
+      } @else if (cameraSupported) {
+        <div class="scanner-frame">
+          <zxing-scanner
+            [formats]="formats"
+            [enable]="scannerEnabled()"
+            [autostart]="true"
+            [tryHarder]="true"
+            [timeBetweenScans]="300"
+            previewFitMode="cover"
+            (scanSuccess)="onScanSuccess($event)"
+            (permissionResponse)="onPermissionResponse($event)"
+            (camerasNotFound)="onCamerasNotFound()"
+            (scanError)="onScanError($event)"
+          />
+        </div>
+        <p class="scanner-hint">
+          Hold the QR code steady inside the camera view. The code rotates regularly, so use the
+          latest one.
+        </p>
+      }
+
+      @if (cameraMessage()) {
+        <div class="warning-banner" role="alert">{{ cameraMessage() }}</div>
+      }
+    </mat-card-content>
+  </mat-card>
+
+  @if (!isProduction) {
+    <mat-card appearance="outlined" class="dev-card">
+      <mat-card-content>
+        <h2>Developer fallback</h2>
+        <p class="muted">
+          Visible only in development builds. Paste an attendance token if a camera is not
+          available.
+        </p>
+        <form (ngSubmit)="submitDevToken()" class="dev-form">
+          <mat-form-field appearance="outline" class="full-width">
+            <mat-label>Attendance token</mat-label>
+            <input matInput [formControl]="devToken" placeholder="Paste the attendance token" />
+            @if (devToken.invalid && devToken.touched) {
+              <mat-error>Token is required</mat-error>
+            }
+          </mat-form-field>
+          <button mat-flat-button color="primary" type="submit" [disabled]="processing()">
+            Mark attendance
+          </button>
+        </form>
+      </mat-card-content>
+    </mat-card>
+  }
+</div>

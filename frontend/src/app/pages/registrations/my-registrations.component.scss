@@ -1,0 +1,75 @@
+mat-tab-group {
+  margin-top: 8px;
+}
+
+.registration-list {
+  display: grid;
+  gap: 12px;
+  padding: 16px 0;
+}
+
+.registration-card {
+  padding: 4px;
+}
+
+.card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.event-title {
+  color: var(--mat-sys-on-surface);
+  font-size: 1.05rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+a.event-title:hover {
+  color: var(--mat-sys-primary);
+  text-decoration: underline;
+}
+
+.date-line {
+  margin: 6px 0 0;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.meta-line {
+  margin: 10px 0 0;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 0.78rem;
+}
+
+.status-badge {
+  flex: 0 0 auto;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #e5f6ea;
+  color: #146c2e;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.status-cancelled {
+  background: #ffdad6;
+  color: #8c0009;
+}
+
+.closed-note {
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 0.78rem;
+}
+
+mat-paginator {
+  background: transparent;
+}
+
+@media (max-width: 560px) {
+  .card-head {
+    flex-direction: column;
+  }
+}

@@ -1,0 +1,137 @@
+@if (loading()) {
+  <div class="loading-state">
+    <mat-spinner diameter="40" />
+    <p>Loading event…</p>
+  </div>
+} @else if (pageError()) {
+  <div class="error-banner" role="alert">
+    <span>{{ pageError() }}</span>
+    <div class="error-actions">
+      <button mat-stroked-button type="button" (click)="retry()">Retry</button>
+      <a mat-button routerLink="/events">Back to events</a>
+    </div>
+  </div>
+} @else if (event(); as event) {
+  <a class="back-link" routerLink="/events">← Back to events</a>
+
+  <div class="page-header event-heading">
+    <div>
+      <div class="chip-row">
+        <span class="chip">{{ event.status }}</span>
+        <span class="chip chip-muted">{{ event.category }}</span>
+      </div>
+      <h1>{{ event.title }}</h1>
+      <p class="muted">By {{ event.club.name }}</p>
+    </div>
+  </div>
+
+  <div class="detail-layout">
+    <mat-card appearance="outlined" class="detail-card">
+      <mat-card-content>
+        @if (event.description) {
+          <p class="description">{{ event.description }}</p>
+        } @else {
+          <p class="muted">No description was provided for this event.</p>
+        }
+
+        <h2>Schedule and venue</h2>
+        <dl class="details-list">
+          <div>
+            <dt>Starts</dt>
+            <dd>{{ formatDateTime(event.startTime) }}</dd>
+          </div>
+          <div>
+            <dt>Ends</dt>
+            <dd>{{ formatDateTime(event.endTime) }}</dd>
+          </div>
+          <div>
+            <dt>Registration deadline</dt>
+            <dd>{{ formatDateTime(event.registrationDeadline) }}</dd>
+          </div>
+          <div>
+            <dt>Venue</dt>
+            <dd>
+              {{ event.venue.name }}
+              @if (event.venue.building) {
+                <span class="muted"> · {{ event.venue.building }}</span>
+              }
+            </dd>
+          </div>
+          <div>
+            <dt>Venue capacity</dt>
+            <dd>{{ event.venue.capacity }}</dd>
+          </div>
+          <div>
+            <dt>Event capacity</dt>
+            <dd>{{ event.registeredCount }} / {{ event.capacity }} registered</dd>
+          </div>
+        </dl>
+
+        <p class="timezone-note">All times are shown in Asia/Kolkata (IST).</p>
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card appearance="outlined" class="registration-card">
+      <mat-card-content>
+        <h2>Your registration</h2>
+
+        <div class="registration-status">
+          @switch (event.myRegistrationStatus) {
+            @case ('REGISTERED') {
+              <span class="status-badge status-registered">Registered</span>
+            }
+            @case ('CANCELLED') {
+              <span class="status-badge status-cancelled">Cancelled</span>
+            }
+            @default {
+              <span class="status-badge status-none">Not registered</span>
+            }
+          }
+          <span class="seat-note"> {{ seatsLeft(event) }} of {{ event.capacity }} seats left </span>
+        </div>
+
+        @if (actionError()) {
+          <div class="error-banner" role="alert">{{ actionError() }}</div>
+        }
+
+        <button
+          mat-flat-button
+          color="primary"
+          type="button"
+          class="full-width action-button"
+          [disabled]="!canRegister() || actionState() !== null"
+          (click)="register()"
+        >
+          @if (actionState() === 'register') {
+            <mat-spinner diameter="18" />
+            <span>Registering…</span>
+          } @else {
+            <span>Register</span>
+          }
+        </button>
+        @if (!canRegister() && registrationDisabledReason()) {
+          <p class="reason">{{ registrationDisabledReason() }}</p>
+        }
+
+        <button
+          mat-stroked-button
+          color="warn"
+          type="button"
+          class="full-width action-button"
+          [disabled]="!canCancel() || actionState() !== null"
+          (click)="cancelRegistration()"
+        >
+          @if (actionState() === 'cancel') {
+            <mat-spinner diameter="18" />
+            <span>Cancelling…</span>
+          } @else {
+            <span>Cancel registration</span>
+          }
+        </button>
+        @if (!canCancel() && cancelDisabledReason()) {
+          <p class="reason">{{ cancelDisabledReason() }}</p>
+        }
+      </mat-card-content>
+    </mat-card>
+  </div>
+}

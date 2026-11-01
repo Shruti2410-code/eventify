@@ -1,0 +1,46 @@
+<mat-toolbar class="app-toolbar">
+  <a class="brand" routerLink="/" aria-label="Eventify home">Eventify</a>
+
+  <nav class="desktop-nav" aria-label="Main navigation">
+    @for (item of navItems(); track item.path) {
+      <a
+        mat-button
+        [routerLink]="item.path"
+        routerLinkActive="active-link"
+        [routerLinkActiveOptions]="{ exact: item.exact }"
+      >
+        {{ item.label }}
+      </a>
+    }
+  </nav>
+
+  <span class="spacer"></span>
+
+  <div class="user-block">
+    <span class="user-name">{{ userName() }}</span>
+    <span class="role-label">{{ roleLabel() }}</span>
+  </div>
+
+  <button mat-stroked-button class="logout-button" type="button" (click)="logout()">Logout</button>
+
+  <button
+    mat-button
+    type="button"
+    class="mobile-menu-button"
+    [matMenuTriggerFor]="mobileMenu"
+    aria-label="Open navigation menu"
+  >
+    Menu
+  </button>
+
+  <mat-menu #mobileMenu="matMenu">
+    @for (item of navItems(); track item.path) {
+      <a mat-menu-item [routerLink]="item.path">{{ item.label }}</a>
+    }
+    <button mat-menu-item type="button" (click)="logout()">Logout</button>
+  </mat-menu>
+</mat-toolbar>
+
+<main class="app-content">
+  <router-outlet />
+</main>

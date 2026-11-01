@@ -1,0 +1,144 @@
+<div class="auth-page">
+  <div class="auth-brand">
+    <span class="brand-mark">Eventify</span>
+    <span class="brand-note">Create your student account</span>
+  </div>
+
+  <mat-card appearance="outlined" class="auth-card auth-card-wide">
+    <mat-card-content>
+      <h1>Student registration</h1>
+      <p class="muted">All fields are required.</p>
+
+      @if (errorMessage()) {
+        <div class="error-banner" role="alert">
+          <div>{{ errorMessage() }}</div>
+          @if (fieldErrors().length) {
+            <ul class="field-error-list">
+              @for (item of fieldErrors(); track item.field + item.message) {
+                <li>
+                  <strong>{{ item.field }}</strong
+                  >: {{ item.message }}
+                </li>
+              }
+            </ul>
+          }
+        </div>
+      }
+
+      <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <div class="form-grid">
+          <mat-form-field appearance="outline">
+            <mat-label>Full name</mat-label>
+            <input matInput formControlName="name" autocomplete="name" />
+            @if (showError('name')) {
+              @if (
+                form.controls.name.hasError('required') || form.controls.name.hasError('pattern')
+              ) {
+                <mat-error>Name is required</mat-error>
+              } @else if (form.controls.name.hasError('maxlength')) {
+                <mat-error>Name must be at most 100 characters</mat-error>
+              }
+            }
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Email</mat-label>
+            <input matInput type="email" formControlName="email" autocomplete="email" />
+            @if (showError('email')) {
+              @if (form.controls.email.hasError('required')) {
+                <mat-error>Email is required</mat-error>
+              } @else if (form.controls.email.hasError('email')) {
+                <mat-error>Email must be valid</mat-error>
+              } @else if (form.controls.email.hasError('maxlength')) {
+                <mat-error>Email must be at most 150 characters</mat-error>
+              }
+            }
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Password</mat-label>
+            <input
+              matInput
+              type="password"
+              formControlName="password"
+              autocomplete="new-password"
+            />
+            @if (showError('password')) {
+              @if (form.controls.password.hasError('required')) {
+                <mat-error>Password is required</mat-error>
+              } @else if (
+                form.controls.password.hasError('minlength') ||
+                form.controls.password.hasError('maxlength')
+              ) {
+                <mat-error>Password must be between 8 and 72 characters</mat-error>
+              } @else if (form.controls.password.hasError('pattern')) {
+                <mat-error> Password must contain at least one letter and one digit </mat-error>
+              }
+            } @else {
+              <mat-hint>8–72 characters with at least one letter and one digit</mat-hint>
+            }
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Roll number</mat-label>
+            <input matInput formControlName="rollNumber" autocomplete="off" />
+            @if (showError('rollNumber')) {
+              @if (
+                form.controls.rollNumber.hasError('required') ||
+                form.controls.rollNumber.hasError('pattern')
+              ) {
+                <mat-error>Roll number is required</mat-error>
+              } @else if (form.controls.rollNumber.hasError('maxlength')) {
+                <mat-error>Roll number must be at most 30 characters</mat-error>
+              }
+            }
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Department</mat-label>
+            <input matInput formControlName="department" autocomplete="off" />
+            @if (showError('department')) {
+              @if (
+                form.controls.department.hasError('required') ||
+                form.controls.department.hasError('pattern')
+              ) {
+                <mat-error>Department is required</mat-error>
+              } @else if (form.controls.department.hasError('maxlength')) {
+                <mat-error>Department must be at most 80 characters</mat-error>
+              }
+            }
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Year of study</mat-label>
+            <mat-select formControlName="yearOfStudy">
+              @for (year of years; track year) {
+                <mat-option [value]="year">Year {{ year }}</mat-option>
+              }
+            </mat-select>
+            @if (showError('yearOfStudy')) {
+              <mat-error>Year of study must be between 1 and 5</mat-error>
+            }
+          </mat-form-field>
+        </div>
+
+        <button
+          mat-flat-button
+          color="primary"
+          type="submit"
+          class="full-width submit-button"
+          [disabled]="loading()"
+        >
+          @if (loading()) {
+            <mat-spinner diameter="20" />
+            <span>Creating account…</span>
+          } @else {
+            <span>Create account</span>
+          }
+        </button>
+      </form>
+
+      <p class="auth-switch">Already registered? <a routerLink="/login">Sign in</a></p>
+    </mat-card-content>
+  </mat-card>
+</div>

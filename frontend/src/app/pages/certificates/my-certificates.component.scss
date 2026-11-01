@@ -1,0 +1,101 @@
+.certificate-list {
+  display: grid;
+  gap: 12px;
+}
+
+.certificate-card {
+  padding: 4px;
+}
+
+.certificate-card.revoked {
+  border-color: color-mix(in srgb, var(--mat-sys-error) 35%, transparent);
+}
+
+.card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.club {
+  margin: 4px 0 0;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.status-badge {
+  flex: 0 0 auto;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #e5f6ea;
+  color: #146c2e;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.status-revoked {
+  background: #ffdad6;
+  color: #8c0009;
+}
+
+.certificate-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 24px;
+  margin: 18px 0 0;
+}
+
+dt {
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+dd {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.code {
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  font-size: 0.82rem;
+}
+
+.revoked-note {
+  margin: 18px 0 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #ffdad6;
+  color: #8c0009;
+  font-size: 0.84rem;
+}
+
+mat-card-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+mat-paginator {
+  margin-top: 20px;
+  background: transparent;
+}
+
+@media (max-width: 560px) {
+  .card-head {
+    flex-direction: column;
+  }
+
+  .certificate-meta {
+    grid-template-columns: 1fr;
+  }
+}

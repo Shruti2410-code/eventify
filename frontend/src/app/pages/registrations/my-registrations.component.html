@@ -1,0 +1,139 @@
+<div class="page-header">
+  <div>
+    <h1>My registrations</h1>
+    <p class="muted">Your active event registrations, split by event date.</p>
+  </div>
+</div>
+
+@if (loading()) {
+  <div class="loading-state">
+    <mat-spinner diameter="40" />
+    <p>Loading registrations…</p>
+  </div>
+} @else if (loadError()) {
+  <div class="error-banner" role="alert">
+    <span>{{ loadError() }}</span>
+    <button mat-stroked-button type="button" (click)="retry()">Retry</button>
+  </div>
+} @else {
+  @if (actionError()) {
+    <div class="error-banner" role="alert">{{ actionError() }}</div>
+  }
+
+  <mat-tab-group animationDuration="0ms" [mat-stretch-tabs]="false">
+    <mat-tab [label]="'Upcoming (' + upcoming().length + ')'">
+      @if (!upcoming().length) {
+        <div class="empty-state">
+          <h2>No upcoming registrations</h2>
+          <p>Browse the events page and register for something new.</p>
+          <a mat-stroked-button routerLink="/events">Browse events</a>
+        </div>
+      } @else {
+        <div class="registration-list">
+          @for (registration of upcomingPageItems(); track registration.id) {
+            <mat-card appearance="outlined" class="registration-card">
+              <mat-card-content>
+                <div class="card-head">
+                  <div>
+                    @if (registration.event.status !== 'CANCELLED') {
+                      <a class="event-title" [routerLink]="['/events', registration.event.id]">
+                        {{ registration.event.title }}
+                      </a>
+                    } @else {
+                      <span class="event-title">{{ registration.event.title }}</span>
+                    }
+                    <p class="date-line">
+                      {{ formatDateTime(registration.event.startTime) }}
+                    </p>
+                  </div>
+                  <span
+                    class="status-badge"
+                    [class.status-cancelled]="registration.event.status === 'CANCELLED'"
+                  >
+                    {{ registration.event.status }}
+                  </span>
+                </div>
+                <p class="meta-line">Registered {{ formatDateTime(registration.registeredAt) }}</p>
+              </mat-card-content>
+              <mat-card-actions align="end">
+                <button
+                  mat-stroked-button
+                  color="warn"
+                  type="button"
+                  [disabled]="!canCancel(registration) || cancellingId() !== null"
+                  (click)="cancel(registration)"
+                >
+                  @if (cancellingId() === registration.event.id) {
+                    <span>Cancelling…</span>
+                  } @else {
+                    <span>Cancel registration</span>
+                  }
+                </button>
+              </mat-card-actions>
+            </mat-card>
+          }
+        </div>
+
+        <mat-paginator
+          [length]="upcoming().length"
+          [pageSize]="pageSize"
+          [pageIndex]="upcomingPage()"
+          [hidePageSize]="true"
+          (page)="onUpcomingPage($event)"
+          aria-label="Upcoming registration pages"
+        />
+      }
+    </mat-tab>
+
+    <mat-tab [label]="'Past (' + past().length + ')'">
+      @if (!past().length) {
+        <div class="empty-state">
+          <h2>No past registrations</h2>
+          <p>Events you registered for will appear here after they start.</p>
+        </div>
+      } @else {
+        <div class="registration-list">
+          @for (registration of pastPageItems(); track registration.id) {
+            <mat-card appearance="outlined" class="registration-card">
+              <mat-card-content>
+                <div class="card-head">
+                  <div>
+                    @if (registration.event.status !== 'CANCELLED') {
+                      <a class="event-title" [routerLink]="['/events', registration.event.id]">
+                        {{ registration.event.title }}
+                      </a>
+                    } @else {
+                      <span class="event-title">{{ registration.event.title }}</span>
+                    }
+                    <p class="date-line">
+                      {{ formatDateTime(registration.event.startTime) }}
+                    </p>
+                  </div>
+                  <span
+                    class="status-badge"
+                    [class.status-cancelled]="registration.event.status === 'CANCELLED'"
+                  >
+                    {{ registration.event.status }}
+                  </span>
+                </div>
+                <p class="meta-line">Registered {{ formatDateTime(registration.registeredAt) }}</p>
+              </mat-card-content>
+              <mat-card-actions align="end">
+                <span class="closed-note">Event has started — cancellation closed</span>
+              </mat-card-actions>
+            </mat-card>
+          }
+        </div>
+
+        <mat-paginator
+          [length]="past().length"
+          [pageSize]="pageSize"
+          [pageIndex]="pastPage()"
+          [hidePageSize]="true"
+          (page)="onPastPage($event)"
+          aria-label="Past registration pages"
+        />
+      }
+    </mat-tab>
+  </mat-tab-group>
+}

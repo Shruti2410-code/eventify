@@ -318,3 +318,130 @@
   and publish time, as written in §6.2.
 - The overlap lookup placeholder is a `default` method that throws so the Spring
   context can still start without a derived-query property resolution error.
+
+## Phase 7 + 8: Angular frontend (completed)
+
+### Built
+
+**Tooling and configuration**
+- Angular 21.2 application created directly in `frontend/` with standalone
+  components, routing and SCSS. `frontend/.gitkeep` was removed.
+  - Angular CLI/build `21.2.29`; core/common/forms/router `21.2.25`;
+    Material/CDK `21.2.14`.
+- Angular Material prebuilt `azure-blue.css` theme; responsive CSS for phone,
+  tablet and desktop.
+- `src/environments/environment.ts` and `environment.production.ts` with
+  `apiBaseUrl: http://localhost:8080/api` and a `production` flag. The production
+  configuration replaces the development environment file.
+- `@zxing/ngx-scanner@21.0.0` for QR scanning, with its peer dependencies
+  `@zxing/browser@0.1.5` and `@zxing/library@0.21.3`.
+- `frontend/README.md` documents run/build commands, the secure-context camera
+  requirement and the scanner choice.
+
+**Core foundation**
+- Typed models mirroring the backend DTOs, enums and `PageResponse<T>`; no
+  entities are used by the frontend.
+- `AuthService` with `login`, `register`, `logout`, `me`, a current-user signal,
+  localStorage JWT storage wrapped in try/catch, and session restore through
+  `GET /api/auth/me` in an app initializer.
+- `authInterceptor` attaches `Authorization: Bearer <token>`.
+- `errorInterceptor` reads the backend `code`, `message` and `fieldErrors` and
+  shows a Material snackbar. A `401` clears the session and redirects to
+  `/login`; login/register validation failures are shown in-page.
+- `authGuard` and `roleGuard(roles[])`.
+- Role-based toolbar/navigation shell with desktop and mobile menus and logout.
+- Login redirects students to `/events` and admins to `/admin`.
+- `/admin` placeholder only; Phase 9 admin pages are not implemented.
+- Shared confirmation dialog/service for destructive actions.
+
+**Public pages**
+- `/login` and `/register` with Reactive Forms and backend-matching validation
+  (name/email/roll/department/not-blank and size rules; password 8–72 characters
+  with at least one letter and one digit; year 1–5).
+- `/verify/:code` reads `sig` from the query string and calls
+  `GET /api/public/certificates/verify/{code}?sig=...` without a login.
+  - INVALID when `valid=false`.
+  - REVOKED when `status=REVOKED`, even when `valid=true`.
+  - VALID only when `valid=true` and `status=ISSUED`.
+  - Shows holder, event, club, event date and issued date when present.
+
+**Student pages (role STUDENT)**
+- `/events`: paged list with `q`, club, category, date-range and upcoming
+  filters; clubs loaded from `GET /api/clubs`; cards show title, club, venue,
+  IST date/time and seats left; loading, error and empty states.
+- `/events/:id`: event detail with Register/Cancel actions, disabled reasons,
+  `registrationOpen`/`myRegistrationStatus` use, capacity and deadline checks,
+  confirmation before cancellation, and backend errors shown with their code
+  (including `STUDENT_SCHEDULE_CONFLICT`, `EVENT_FULL`, `ALREADY_REGISTERED`).
+- `/my/registrations`: upcoming/past tabs, cancellation with a confirmation
+  dialog, separate loading/empty states and paging.
+- `/attendance/scan`: camera QR scanner posting `{ token }` to
+  `POST /api/attendance/mark`, with per-code messages for `NOT_REGISTERED`,
+  `ATTENDANCE_WINDOW_CLOSED`, `QR_INVALID` and `QR_EXPIRED`. A paste-token
+  fallback is rendered only when `environment.production` is false, and the
+  secure-context requirement is explained in the UI.
+- `/my/certificates`: status badges, authenticated blob download through
+  `GET /api/certificates/{id}/download`, browser download trigger, and no
+  download button for `REVOKED` certificates. Loading/empty states included.
+- All API UTC timestamps are formatted in `Asia/Kolkata`; date filters are
+  converted from IST day boundaries to UTC ISO before sending.
+
+### Build result (Phases 7 + 8)
+
+- Command: `cd frontend` then `npm run build`.
+- Result: **BUILD SUCCESS**.
+- Output: `frontend/dist/eventify`.
+- Initial bundle: ≈487.8 kB raw / ≈125.6 kB estimated transfer. The scanner is a
+  lazy chunk of ≈460.8 kB raw / ≈92.6 kB estimated transfer. No build warnings.
+- No unit tests were added, and no testing library was installed beyond the
+  Angular CLI scaffold defaults.
+
+### Not tested (Phases 7 + 8)
+
+- Real HTTP integration against the running backend (the backend was not
+  started), including CORS, JWT expiry, login for all three roles and actual
+  registration/attendance/certificate flows.
+- Camera QR scanning on a real phone or webcam, camera permission prompts and
+  QR decoding in different browsers.
+- Actual PDF download and opening of the downloaded certificate.
+- Browser storage-unavailable/private-mode behaviour and automatic token
+  refresh (the backend issues no refresh token).
+- Visual responsiveness on physical devices; only CSS breakpoints were
+  implemented.
+- No dev server was started, no backend was started or modified, and no git
+  commands were run.
+
+### Backend mismatches / deviations (Phases 7 + 8)
+
+- **Angular version:** the latest Angular 22 CLI requires Node `>=22.22.3`, but
+  the installed Node is `22.16.0`. The project therefore uses the latest
+  Angular 21 line (`21.2.x`), which supports Node 22.12+; Angular Material and
+  the scanner versions were checked against Angular 21.
+- **My registrations:** the backend exposes `GET /api/me/registrations` with a
+  `status` filter and registered-at sorting, but no upcoming/past filter and no
+  event-time sort. The frontend requests all active (`status=REGISTERED`)
+  registrations (page size 100, following every page) and splits them by event
+  `startTime` locally. Cancelled registrations are therefore not shown in this
+  list; only active registrations are displayed.
+- **Venue filter:** the backend event list accepts `venueId`, but the PRD's
+  student UI only lists club, category, date range and upcoming, so no venue
+  filter is exposed.
+- **Certificate filename:** the backend sends `Content-Disposition`, but the
+  backend CORS configuration exposes only `Authorization`. The browser therefore
+  cannot read the filename; downloads fall back to
+  `certificate-<certificateCode>.pdf`.
+- **Revoked verification:** the backend returns `valid=true` with
+  `status=REVOKED` for a revoked certificate (and `valid=false` only for an
+  unknown code or bad/missing signature). The frontend follows the PRD and
+  labels that response REVOKED, not VALID.
+- **Registration availability:** `registrationOpen` is true only for PUBLISHED
+  events before the registration deadline/start with remaining capacity. The
+  detail page also re-checks status, capacity and current time locally so it can
+  show a specific disabled reason; the backend remains the final authority.
+- **npm install workaround:** npm 10.9.2 failed on this scaffold with
+  `Cannot read properties of null (reading 'edgesOut')`; dependencies were
+  installed with `npx -y npm@11 install`. `npm run build` works with the
+  installed npm.
+- `@angular/animations` is not installed because Angular Material 21 does not
+  peer-depend on it.
+
