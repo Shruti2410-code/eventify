@@ -14,9 +14,11 @@ import com.eventify.entity.User;
 import com.eventify.entity.Venue;
 import com.eventify.entity.VenueBooking;
 import com.eventify.exception.BadRequestException;
+import com.eventify.exception.ClubConflictException;
 import com.eventify.exception.ForbiddenException;
 import com.eventify.exception.InvalidEventStateException;
 import com.eventify.exception.NotFoundException;
+import com.eventify.exception.VenueConflictException;
 import com.eventify.repository.ClubRepository;
 import com.eventify.repository.EventRepository;
 import com.eventify.repository.VenueBookingRepository;
@@ -360,6 +362,84 @@ class EventServiceTest {
                 request(10L, 20L, start, start.plusSeconds(3_600),
                         start.minusSeconds(600), 50)))
                 .isInstanceOf(InvalidEventStateException.class);
+    }
+
+    @Test
+    void publishPropagatesVenueConflictAndDoesNotCreateBooking() {
+        User admin = user(1L, Role.SUPER_ADMIN);
+        Club club = club(10L, true);
+        Venue venue = venue(20L, true, 100);
+        Instant start = Instant.now().plusSeconds(3_600);
+        Event event = event(50L, EventStatus.DRAFT, club, venue, start,
+                start.plusSeconds(3_600), start.minusSeconds(600), 50);
+
+        when(currentUserService.getCurrentUser()).thenReturn(admin);
+        when(eventRepository.findById(50L)).thenReturn(Optional.of(event));
+        doThrow(new VenueConflictException("Venue is already booked for 'Other Event'"))
+                .when(conflictService).assertVenueAvailable(
+                        eq(20L), eq(start), eq(start.plusSeconds(3_600)), eq(50L));
+
+        assertThatThrownBy(() -> eventService.publish(50L))
+                .isInstanceOf(VenueConflictException.class)
+                .hasMessageContaining("Other Event");
+
+        assertThat(event.getStatus()).isEqualTo(EventStatus.DRAFT);
+        verify(conflictService, never()).assertClubFree(any(), any(), any(), any());
+        verify(venueBookingRepository, never()).save(any(VenueBooking.class));
+    }
+
+    @Test
+    void updatePropagatesClubConflictWithoutMutatingEventOrBooking() {
+        User admin = user(1L, Role.SUPER_ADMIN);
+        Club club = club(10L, true);
+        Venue venue = venue(20L, true, 100);
+        Instant oldStart = Instant.now().plusSeconds(3_600);
+        Instant newStart = Instant.now().plusSeconds(7_200);
+        Event event = event(50L, EventStatus.PUBLISHED, club, venue, oldStart,
+                oldStart.plusSeconds(3_600), oldStart.minusSeconds(600), 50);
+
+        when(currentUserService.getCurrentUser()).thenReturn(admin);
+        when(eventRepository.findById(50L)).thenReturn(Optional.of(event));
+        when(clubRepository.findById(10L)).thenReturn(Optional.of(club));
+        when(venueRepository.findById(20L)).thenReturn(Optional.of(venue));
+        doThrow(new ClubConflictException("Club already has a published event 'Other Event'"))
+                .when(conflictService).assertClubFree(
+                        eq(10L), eq(newStart), eq(newStart.plusSeconds(3_600)), eq(50L));
+
+        assertThatThrownBy(() -> eventService.update(50L,
+                request(10L, 20L, newStart, newStart.plusSeconds(3_600),
+                        newStart.minusSeconds(600), 50)))
+                .isInstanceOf(ClubConflictException.class)
+                .hasMessageContaining("Other Event");
+
+        assertThat(event.getStartTime()).isEqualTo(oldStart);
+        assertThat(event.getEndTime()).isEqualTo(oldStart.plusSeconds(3_600));
+        verify(venueBookingRepository, never()).save(any(VenueBooking.class));
+    }
+
+    @Test
+    void updateOfDraftEventDoesNotRunConflictChecks() {
+        User admin = user(1L, Role.SUPER_ADMIN);
+        Club club = club(10L, true);
+        Venue venue = venue(20L, true, 100);
+        Instant oldStart = Instant.now().plusSeconds(3_600);
+        Instant newStart = Instant.now().plusSeconds(7_200);
+        Event event = event(50L, EventStatus.DRAFT, club, venue, oldStart,
+                oldStart.plusSeconds(3_600), oldStart.minusSeconds(600), 50);
+
+        when(currentUserService.getCurrentUser()).thenReturn(admin);
+        when(eventRepository.findById(50L)).thenReturn(Optional.of(event));
+        when(clubRepository.findById(10L)).thenReturn(Optional.of(club));
+        when(venueRepository.findById(20L)).thenReturn(Optional.of(venue));
+        when(eventRepository.save(any(Event.class))).thenAnswer(i -> i.getArgument(0));
+        when(eventMapper.toDto(any(Event.class), eq(admin))).thenReturn(eventDto(50L));
+
+        eventService.update(50L, request(10L, 20L, newStart, newStart.plusSeconds(3_600),
+                newStart.minusSeconds(600), 50));
+
+        assertThat(event.getStartTime()).isEqualTo(newStart);
+        verify(conflictService, never()).assertVenueAvailable(any(), any(), any(), any());
+        verify(conflictService, never()).assertClubFree(any(), any(), any(), any());
     }
 
     // ------------------------------------------------------------------ //

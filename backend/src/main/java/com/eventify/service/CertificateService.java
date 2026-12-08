@@ -28,6 +28,7 @@ import org.springframework.util.StringUtils;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -175,20 +176,32 @@ public class CertificateService {
         if (!StringUtils.hasText(certificateCode) || !StringUtils.hasText(signature)) {
             return invalidVerification();
         }
-        if (!certificateSignatureService.verify(certificateCode, signature)) {
+
+        // Existence check first: the canonical signature covers stored identity
+        // data (event/user ids and issuedAt), not just the public code.
+        Optional<Certificate> found = certificateRepository.findByCertificateCode(certificateCode);
+        if (found.isEmpty()) {
             return invalidVerification();
         }
 
-        return certificateRepository.findByCertificateCode(certificateCode)
-                .map(certificate -> new VerifyCertificateResponse(
-                        true,
-                        certificate.getStatus(),
-                        certificate.getUser().getName(),
-                        certificate.getEvent().getTitle(),
-                        certificate.getEvent().getClub().getName(),
-                        certificate.getEvent().getStartTime(),
-                        certificate.getIssuedAt()))
-                .orElseGet(CertificateService::invalidVerification);
+        // Cryptographic validity is checked separately from the database status.
+        // An unknown code and a bad signature produce the same response so the
+        // public endpoint does not reveal which check failed.
+        Certificate certificate = found.get();
+        if (!certificateSignatureService.verify(certificate, signature)) {
+            return invalidVerification();
+        }
+
+        // A valid signature on a REVOKED row is still reported with status
+        // REVOKED; revocation never turns the certificate back into an active one.
+        return new VerifyCertificateResponse(
+                true,
+                certificate.getStatus(),
+                certificate.getUser().getName(),
+                certificate.getEvent().getTitle(),
+                certificate.getEvent().getClub().getName(),
+                certificate.getEvent().getStartTime(),
+                certificate.getIssuedAt());
     }
 
     // ------------------------------------------------------------------ //

@@ -85,21 +85,28 @@ public interface EventRepository extends JpaRepository<Event, Long> {
                              Pageable pageable);
 
     /**
-     * Placeholder query method for club clash detection — signature provided
-     * for use by {@link com.eventify.service.ConflictService} (PRD §7.1).
-     * The developer must provide the full JPQL/native query implementation.
-     * <p>
-     * Checks whether the club has a PUBLISHED event whose [start, end) range
-     * overlaps [start, end), excluding the given event id.
-     * Using half-open interval: A.start &lt; B.end AND A.end &gt; B.start.
+     * Returns events for the given club/status whose half-open interval
+     * {@code [startTime, endTime)} overlaps the requested {@code [start, end)}:
+     * {@code startTime < end AND endTime > start}. {@code excludeEventId} may be
+     * null; when present, the event currently being updated is ignored.
+     *
+     * <p>The pessimistic lock makes this a "current read" so that a publisher
+     * waiting on the club row lock observes events committed while it waited,
+     * even under MySQL's REPEATABLE READ isolation.
      */
-    @Query("SELECT COUNT(e) > 0 FROM Event e " +
-           "WHERE e.club.id = :clubId " +
-           "AND e.status = 'PUBLISHED' " +
-           "AND e.id <> :excludeEventId " +
-           "AND e.startTime < :end AND e.endTime > :start")
-    boolean existsClubConflict(@Param("clubId") Long clubId,
-                               @Param("start") Instant start,
-                               @Param("end") Instant end,
-                               @Param("excludeEventId") Long excludeEventId);
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("""
+            SELECT e FROM Event e
+            WHERE e.club.id = :clubId
+              AND e.status = :status
+              AND e.startTime < :end
+              AND e.endTime > :start
+              AND (:excludeEventId IS NULL OR e.id <> :excludeEventId)
+            ORDER BY e.startTime ASC
+            """)
+    List<Event> findOverlappingEvents(@Param("clubId") Long clubId,
+                                      @Param("status") EventStatus status,
+                                      @Param("start") Instant start,
+                                      @Param("end") Instant end,
+                                      @Param("excludeEventId") Long excludeEventId);
 }

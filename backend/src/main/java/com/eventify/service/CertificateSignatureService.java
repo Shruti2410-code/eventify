@@ -1,19 +1,24 @@
 package com.eventify.service;
 
+import com.eventify.entity.Certificate;
+
 /**
  * Certificate code and verification contract (PRD §7.3).
  *
- * <p>This is developer-owned core logic. The implementation in this repository is
- * only a placeholder so the rest of the application can compile and run.
+ * <p>The signature covers a canonical representation of the certificate's
+ * immutable identity and issuance data. Mutable display values (names, titles)
+ * and the current status are intentionally excluded: revocation is a database
+ * state check, and a revoked certificate must still have a cryptographically
+ * valid signature.
  */
 public interface CertificateSignatureService {
 
     /** New unique, unguessable certificate code (random UUID string). */
     String newCode();
 
-    /** Signature for a certificate code (URL-safe string). */
-    String sign(String certificateCode);
+    /** URL-safe signature over the certificate's canonical identity payload. */
+    String sign(Certificate certificate);
 
-    /** True only if the signature matches the code. */
-    boolean verify(String certificateCode, String signature);
+    /** True only if the signature matches the certificate's canonical payload. */
+    boolean verify(Certificate certificate, String signature);
 }

@@ -49,14 +49,22 @@ public class CertificatePdfService {
         this.frontendBaseUrl = frontendBaseUrl.trim().replaceAll("/+$", "");
     }
 
+    /**
+     * Public verification URL embedded in the certificate QR code. Package
+     * visibility keeps the exact QR content testable without decoding the PDF.
+     */
+    String verificationUrl(Certificate certificate) {
+        return frontendBaseUrl + "/verify/"
+                + certificate.getCertificateCode()
+                + "?sig=" + certificateSignatureService.sign(certificate);
+    }
+
     public byte[] render(Certificate certificate) {
         Event event = certificate.getEvent();
         User holder = certificate.getUser();
         Venue venue = event.getVenue();
 
-        String verificationUrl = frontendBaseUrl + "/verify/"
-                + certificate.getCertificateCode()
-                + "?sig=" + certificateSignatureService.sign(certificate.getCertificateCode());
+        String verificationUrl = verificationUrl(certificate);
 
         ByteArrayOutputStream out = new ByteArrayOutputStream();
 

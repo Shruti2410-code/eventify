@@ -20,27 +20,61 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
 /**
- * Smoke test for on-demand certificate PDF rendering with OpenPDF and a ZXing
- * verification QR (PRD §6.6).
+ * Tests for on-demand certificate PDF rendering and the verification URL
+ * embedded in its ZXing QR code (PRD §6.6, §7.3).
  */
 @ExtendWith(MockitoExtension.class)
 class CertificatePdfServiceTest {
+
+    private static final String TEST_SECRET =
+            "test-only-cert-hmac-secret-0123456789abcdef";
 
     @Mock
     private CertificateSignatureService certificateSignatureService;
 
     @Test
     void rendersA4LandscapePdfWithVerificationQr() {
-        when(certificateSignatureService.sign("cert-code")).thenReturn("sig");
+        Certificate certificate = certificate();
+        when(certificateSignatureService.sign(certificate)).thenReturn("sig");
 
         CertificatePdfService pdfService = new CertificatePdfService(
                 certificateSignatureService, "http://localhost:4200/");
 
-        byte[] pdf = pdfService.render(certificate());
+        byte[] pdf = pdfService.render(certificate);
 
         assertThat(pdf).isNotEmpty();
         assertThat(new String(pdf, 0, 4)).isEqualTo("%PDF");
         assertThat(pdf.length).isGreaterThan(1_000);
+    }
+
+    @Test
+    void verificationUrlContainsCertificateCodeAndSignature() {
+        Certificate certificate = certificate();
+        when(certificateSignatureService.sign(certificate))
+                .thenReturn("url-safe_signature-123");
+
+        CertificatePdfService pdfService = new CertificatePdfService(
+                certificateSignatureService, "http://localhost:4200/");
+
+        assertThat(pdfService.verificationUrl(certificate))
+                .isEqualTo("http://localhost:4200/verify/cert-code"
+                        + "?sig=url-safe_signature-123");
+    }
+
+    @Test
+    void verificationUrlSignatureVerifiesTheCertificate() {
+        CertificateSignatureServiceImpl signatureService =
+                new CertificateSignatureServiceImpl(TEST_SECRET);
+        CertificatePdfService pdfService = new CertificatePdfService(
+                signatureService, "http://localhost:4200/");
+        Certificate certificate = certificate();
+
+        String url = pdfService.verificationUrl(certificate);
+        String signature = url.substring(url.indexOf("?sig=") + "?sig=".length());
+
+        assertThat(url).contains("/verify/cert-code?");
+        assertThat(url).doesNotContain(TEST_SECRET);
+        assertThat(signatureService.verify(certificate, signature)).isTrue();
     }
 
     private Certificate certificate() {

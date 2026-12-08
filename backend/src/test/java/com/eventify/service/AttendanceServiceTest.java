@@ -58,6 +58,7 @@ class AttendanceServiceTest {
     private static final Long EVENT_ID = 100L;
     private static final Long STUDENT_ID = 7L;
     private static final Long ADMIN_ID = 2L;
+    private static final String TEST_TOKEN = "v1:100:0:test-signature";
 
     @Mock
     private EventRepository eventRepository;
@@ -107,12 +108,12 @@ class AttendanceServiceTest {
         when(currentUserService.getCurrentUser()).thenReturn(admin);
         when(eventRepository.findById(EVENT_ID)).thenReturn(Optional.of(event));
         when(attendanceTokenService.generate(eq(EVENT_ID), any(Instant.class)))
-                .thenReturn("DEV-" + EVENT_ID);
+                .thenReturn(TEST_TOKEN);
 
         AttendanceQrResponse response = attendanceService.getCurrentQr(EVENT_ID);
 
         assertThat(response.eventId()).isEqualTo(EVENT_ID);
-        assertThat(response.token()).isEqualTo("DEV-100");
+        assertThat(response.token()).isEqualTo(TEST_TOKEN);
         assertThat(response.refreshInSeconds()).isEqualTo(30);
         assertThat(response.expiresAt()).isAfter(Instant.now().minusSeconds(1));
 
@@ -164,7 +165,7 @@ class AttendanceServiceTest {
         Event event = event(EventStatus.PUBLISHED);
 
         when(currentUserService.getCurrentUser()).thenReturn(student);
-        when(attendanceTokenService.validate(eq("DEV-100"), any(Instant.class)))
+        when(attendanceTokenService.validate(eq(TEST_TOKEN), any(Instant.class)))
                 .thenReturn(EVENT_ID);
         when(eventRepository.findById(EVENT_ID)).thenReturn(Optional.of(event));
         when(registrationRepository.findByEventIdAndUserId(EVENT_ID, STUDENT_ID))
@@ -177,7 +178,7 @@ class AttendanceServiceTest {
             return saved;
         });
 
-        AttendanceDto result = attendanceService.mark("DEV-100");
+        AttendanceDto result = attendanceService.mark(TEST_TOKEN);
 
         assertThat(result.id()).isEqualTo(900L);
         assertThat(result.eventId()).isEqualTo(EVENT_ID);
@@ -199,13 +200,13 @@ class AttendanceServiceTest {
         Event event = event(EventStatus.PUBLISHED);
 
         when(currentUserService.getCurrentUser()).thenReturn(student);
-        when(attendanceTokenService.validate(eq("DEV-100"), any(Instant.class)))
+        when(attendanceTokenService.validate(eq(TEST_TOKEN), any(Instant.class)))
                 .thenReturn(EVENT_ID);
         when(eventRepository.findById(EVENT_ID)).thenReturn(Optional.of(event));
         when(registrationRepository.findByEventIdAndUserId(EVENT_ID, STUDENT_ID))
                 .thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> attendanceService.mark("DEV-100"))
+        assertThatThrownBy(() -> attendanceService.mark(TEST_TOKEN))
                 .isInstanceOf(NotRegisteredException.class);
 
         verify(attendanceRepository, never()).save(any(Attendance.class));
@@ -217,13 +218,13 @@ class AttendanceServiceTest {
         Event event = event(EventStatus.PUBLISHED);
 
         when(currentUserService.getCurrentUser()).thenReturn(student);
-        when(attendanceTokenService.validate(eq("DEV-100"), any(Instant.class)))
+        when(attendanceTokenService.validate(eq(TEST_TOKEN), any(Instant.class)))
                 .thenReturn(EVENT_ID);
         when(eventRepository.findById(EVENT_ID)).thenReturn(Optional.of(event));
         when(registrationRepository.findByEventIdAndUserId(EVENT_ID, STUDENT_ID))
                 .thenReturn(Optional.of(registration(event, student, RegistrationStatus.CANCELLED)));
 
-        assertThatThrownBy(() -> attendanceService.mark("DEV-100"))
+        assertThatThrownBy(() -> attendanceService.mark(TEST_TOKEN))
                 .isInstanceOf(NotRegisteredException.class);
 
         verify(attendanceRepository, never()).save(any(Attendance.class));
@@ -237,13 +238,13 @@ class AttendanceServiceTest {
         event.setEndTime(Instant.now().plusSeconds(7_200));
 
         when(currentUserService.getCurrentUser()).thenReturn(student);
-        when(attendanceTokenService.validate(eq("DEV-100"), any(Instant.class)))
+        when(attendanceTokenService.validate(eq(TEST_TOKEN), any(Instant.class)))
                 .thenReturn(EVENT_ID);
         when(eventRepository.findById(EVENT_ID)).thenReturn(Optional.of(event));
         when(registrationRepository.findByEventIdAndUserId(EVENT_ID, STUDENT_ID))
                 .thenReturn(Optional.of(registration(event, student, RegistrationStatus.REGISTERED)));
 
-        assertThatThrownBy(() -> attendanceService.mark("DEV-100"))
+        assertThatThrownBy(() -> attendanceService.mark(TEST_TOKEN))
                 .isInstanceOf(AttendanceWindowClosedException.class);
 
         verify(attendanceRepository, never()).save(any(Attendance.class));
@@ -257,13 +258,13 @@ class AttendanceServiceTest {
         event.setEndTime(Instant.now().minusSeconds(1_860));
 
         when(currentUserService.getCurrentUser()).thenReturn(student);
-        when(attendanceTokenService.validate(eq("DEV-100"), any(Instant.class)))
+        when(attendanceTokenService.validate(eq(TEST_TOKEN), any(Instant.class)))
                 .thenReturn(EVENT_ID);
         when(eventRepository.findById(EVENT_ID)).thenReturn(Optional.of(event));
         when(registrationRepository.findByEventIdAndUserId(EVENT_ID, STUDENT_ID))
                 .thenReturn(Optional.of(registration(event, student, RegistrationStatus.REGISTERED)));
 
-        assertThatThrownBy(() -> attendanceService.mark("DEV-100"))
+        assertThatThrownBy(() -> attendanceService.mark(TEST_TOKEN))
                 .isInstanceOf(AttendanceWindowClosedException.class);
 
         verify(attendanceRepository, never()).save(any(Attendance.class));
@@ -276,7 +277,7 @@ class AttendanceServiceTest {
         Attendance existing = attendance(event, student, AttendanceMethod.QR, null);
 
         when(currentUserService.getCurrentUser()).thenReturn(student);
-        when(attendanceTokenService.validate(eq("DEV-100"), any(Instant.class)))
+        when(attendanceTokenService.validate(eq(TEST_TOKEN), any(Instant.class)))
                 .thenReturn(EVENT_ID);
         when(eventRepository.findById(EVENT_ID)).thenReturn(Optional.of(event));
         when(registrationRepository.findByEventIdAndUserId(EVENT_ID, STUDENT_ID))
@@ -284,7 +285,7 @@ class AttendanceServiceTest {
         when(attendanceRepository.findByEventIdAndUserId(EVENT_ID, STUDENT_ID))
                 .thenReturn(Optional.of(existing));
 
-        AttendanceDto result = attendanceService.mark("DEV-100");
+        AttendanceDto result = attendanceService.mark(TEST_TOKEN);
 
         assertThat(result.id()).isEqualTo(500L);
         verify(attendanceRepository, never()).save(any(Attendance.class));
@@ -296,11 +297,11 @@ class AttendanceServiceTest {
         Event event = event(EventStatus.DRAFT);
 
         when(currentUserService.getCurrentUser()).thenReturn(student);
-        when(attendanceTokenService.validate(eq("DEV-100"), any(Instant.class)))
+        when(attendanceTokenService.validate(eq(TEST_TOKEN), any(Instant.class)))
                 .thenReturn(EVENT_ID);
         when(eventRepository.findById(EVENT_ID)).thenReturn(Optional.of(event));
 
-        assertThatThrownBy(() -> attendanceService.mark("DEV-100"))
+        assertThatThrownBy(() -> attendanceService.mark(TEST_TOKEN))
                 .isInstanceOf(InvalidEventStateException.class);
 
         verify(registrationRepository, never()).findByEventIdAndUserId(any(), any());

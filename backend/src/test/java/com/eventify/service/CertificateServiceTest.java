@@ -55,6 +55,8 @@ class CertificateServiceTest {
     private static final Long STUDENT_ID = 7L;
     private static final Long OTHER_STUDENT_ID = 8L;
     private static final Long ADMIN_ID = 2L;
+    private static final String TEST_CERT_SECRET =
+            "test-only-cert-hmac-secret-0123456789abcdef";
 
     @Mock
     private EventRepository eventRepository;
@@ -75,13 +77,17 @@ class CertificateServiceTest {
 
     @BeforeEach
     void setUp() {
-        certificateService = new CertificateService(
+        certificateService = serviceWith(certificateSignatureService);
+    }
+
+    private CertificateService serviceWith(CertificateSignatureService signatureService) {
+        return new CertificateService(
                 eventRepository,
                 attendanceRepository,
                 certificateRepository,
                 clubAccessService,
                 currentUserService,
-                certificateSignatureService,
+                signatureService,
                 new CertificateMapper(),
                 certificatePdfService);
     }
@@ -329,7 +335,7 @@ class CertificateServiceTest {
         Certificate certificate = certificate(event, user(STUDENT_ID, Role.STUDENT),
                 CertificateStatus.ISSUED);
 
-        when(certificateSignatureService.verify("cert-code", "sig")).thenReturn(true);
+        when(certificateSignatureService.verify(certificate, "sig")).thenReturn(true);
         when(certificateRepository.findByCertificateCode("cert-code"))
                 .thenReturn(Optional.of(certificate));
 
@@ -351,13 +357,15 @@ class CertificateServiceTest {
         Certificate certificate = certificate(event, user(STUDENT_ID, Role.STUDENT),
                 CertificateStatus.REVOKED);
 
-        when(certificateSignatureService.verify("cert-code", "sig")).thenReturn(true);
+        when(certificateSignatureService.verify(certificate, "sig")).thenReturn(true);
         when(certificateRepository.findByCertificateCode("cert-code"))
                 .thenReturn(Optional.of(certificate));
 
         VerifyCertificateResponse result =
                 certificateService.verify("cert-code", "sig");
 
+        // The signature is cryptographically valid, but the certificate is not
+        // active: status separates revocation from signature validity.
         assertThat(result.valid()).isTrue();
         assertThat(result.status()).isEqualTo(CertificateStatus.REVOKED);
         assertThat(result.holderName()).isEqualTo("User 7");
@@ -365,7 +373,6 @@ class CertificateServiceTest {
 
     @Test
     void verifyReturnsInvalidForUnknownCode() {
-        when(certificateSignatureService.verify("missing", "sig")).thenReturn(true);
         when(certificateRepository.findByCertificateCode("missing"))
                 .thenReturn(Optional.empty());
 
@@ -379,18 +386,27 @@ class CertificateServiceTest {
         assertThat(result.clubName()).isNull();
         assertThat(result.eventDate()).isNull();
         assertThat(result.issuedAt()).isNull();
+        verify(certificateSignatureService, never()).verify(any(), any());
     }
 
     @Test
-    void verifyReturnsInvalidForBadSignatureWithoutLookingUpCode() {
-        when(certificateSignatureService.verify("cert-code", "bad")).thenReturn(false);
+    void verifyReturnsInvalidForBadSignature() {
+        Event event = event(EventStatus.COMPLETED);
+        Certificate certificate = certificate(event, user(STUDENT_ID, Role.STUDENT),
+                CertificateStatus.ISSUED);
+
+        when(certificateRepository.findByCertificateCode("cert-code"))
+                .thenReturn(Optional.of(certificate));
+        when(certificateSignatureService.verify(certificate, "bad")).thenReturn(false);
 
         VerifyCertificateResponse result =
                 certificateService.verify("cert-code", "bad");
 
         assertThat(result.valid()).isFalse();
         assertThat(result.status()).isNull();
-        verify(certificateRepository, never()).findByCertificateCode(any());
+        assertThat(result.holderName()).isNull();
+        verify(certificateRepository).findByCertificateCode("cert-code");
+        verify(certificateSignatureService).verify(certificate, "bad");
     }
 
     @Test
@@ -402,6 +418,105 @@ class CertificateServiceTest {
         assertThat(result.holderName()).isNull();
         verify(certificateSignatureService, never()).verify(any(), any());
         verify(certificateRepository, never()).findByCertificateCode(any());
+    }
+
+    // ------------------------------------------------------------------ //
+    //  Public verification end-to-end with the real HMAC signer          //
+    // ------------------------------------------------------------------ //
+
+    @Test
+    void verifyEndToEndAcceptsRealSignatureForIssuedCertificate() {
+        CertificateSignatureServiceImpl signatureService =
+                new CertificateSignatureServiceImpl(TEST_CERT_SECRET);
+        CertificateService service = serviceWith(signatureService);
+        Certificate certificate = certificate(event(EventStatus.COMPLETED),
+                user(STUDENT_ID, Role.STUDENT), CertificateStatus.ISSUED);
+
+        when(certificateRepository.findByCertificateCode("cert-code"))
+                .thenReturn(Optional.of(certificate));
+
+        VerifyCertificateResponse result = service.verify(
+                "cert-code", signatureService.sign(certificate));
+
+        assertThat(result.valid()).isTrue();
+        assertThat(result.status()).isEqualTo(CertificateStatus.ISSUED);
+        assertThat(result.holderName()).isEqualTo("User 7");
+        assertThat(result.eventTitle()).isEqualTo("Test Event");
+    }
+
+    @Test
+    void verifyEndToEndRejectsSignatureAfterCertificateCodeChange() {
+        CertificateSignatureServiceImpl signatureService =
+                new CertificateSignatureServiceImpl(TEST_CERT_SECRET);
+        CertificateService service = serviceWith(signatureService);
+        Certificate certificate = certificate(event(EventStatus.COMPLETED),
+                user(STUDENT_ID, Role.STUDENT), CertificateStatus.ISSUED);
+        String signature = signatureService.sign(certificate);
+
+        certificate.setCertificateCode("changed-code");
+        when(certificateRepository.findByCertificateCode("changed-code"))
+                .thenReturn(Optional.of(certificate));
+
+        VerifyCertificateResponse result = service.verify("changed-code", signature);
+
+        assertThat(result.valid()).isFalse();
+        assertThat(result.status()).isNull();
+    }
+
+    @Test
+    void verifyEndToEndRejectsSignatureAfterStudentChange() {
+        CertificateSignatureServiceImpl signatureService =
+                new CertificateSignatureServiceImpl(TEST_CERT_SECRET);
+        CertificateService service = serviceWith(signatureService);
+        Certificate certificate = certificate(event(EventStatus.COMPLETED),
+                user(STUDENT_ID, Role.STUDENT), CertificateStatus.ISSUED);
+        String signature = signatureService.sign(certificate);
+
+        certificate.getUser().setId(OTHER_STUDENT_ID);
+        when(certificateRepository.findByCertificateCode("cert-code"))
+                .thenReturn(Optional.of(certificate));
+
+        VerifyCertificateResponse result = service.verify("cert-code", signature);
+
+        assertThat(result.valid()).isFalse();
+        assertThat(result.holderName()).isNull();
+    }
+
+    @Test
+    void verifyEndToEndRejectsSignatureAfterEventChange() {
+        CertificateSignatureServiceImpl signatureService =
+                new CertificateSignatureServiceImpl(TEST_CERT_SECRET);
+        CertificateService service = serviceWith(signatureService);
+        Certificate certificate = certificate(event(EventStatus.COMPLETED),
+                user(STUDENT_ID, Role.STUDENT), CertificateStatus.ISSUED);
+        String signature = signatureService.sign(certificate);
+
+        certificate.getEvent().setId(101L);
+        when(certificateRepository.findByCertificateCode("cert-code"))
+                .thenReturn(Optional.of(certificate));
+
+        VerifyCertificateResponse result = service.verify("cert-code", signature);
+
+        assertThat(result.valid()).isFalse();
+        assertThat(result.eventTitle()).isNull();
+    }
+
+    @Test
+    void verifyEndToEndReportsRevokedStatusForValidRealSignature() {
+        CertificateSignatureServiceImpl signatureService =
+                new CertificateSignatureServiceImpl(TEST_CERT_SECRET);
+        CertificateService service = serviceWith(signatureService);
+        Certificate certificate = certificate(event(EventStatus.COMPLETED),
+                user(STUDENT_ID, Role.STUDENT), CertificateStatus.REVOKED);
+
+        when(certificateRepository.findByCertificateCode("cert-code"))
+                .thenReturn(Optional.of(certificate));
+
+        VerifyCertificateResponse result = service.verify(
+                "cert-code", signatureService.sign(certificate));
+
+        assertThat(result.valid()).isTrue();
+        assertThat(result.status()).isEqualTo(CertificateStatus.REVOKED);
     }
 
     // ------------------------------------------------------------------ //

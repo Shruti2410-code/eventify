@@ -173,10 +173,19 @@ public class EventService {
         }
 
         validateEventData(request, club, venue, false);
+
+        // Run conflict checks against the requested values before mutating the
+        // managed event. This keeps the persistence context clean while the
+        // locking overlap queries execute (see ConflictServiceImpl).
+        boolean wasPublished = event.getStatus() == EventStatus.PUBLISHED;
+        if (wasPublished) {
+            assertNoConflicts(club.getId(), venue.getId(),
+                    request.startTime(), request.endTime(), event.getId());
+        }
+
         applyRequest(event, request, club, venue);
 
-        if (event.getStatus() == EventStatus.PUBLISHED) {
-            assertNoConflicts(event, venue);
+        if (wasPublished) {
             upsertBooking(event, venue, event.getStartTime(), event.getEndTime());
         }
 
@@ -209,7 +218,8 @@ public class EventService {
         EventRequest request = toRequest(event);
         validateEventData(request, event.getClub(), event.getVenue(), true);
 
-        assertNoConflicts(event, event.getVenue());
+        assertNoConflicts(event.getClub().getId(), event.getVenue().getId(),
+                event.getStartTime(), event.getEndTime(), event.getId());
         upsertBooking(event, event.getVenue(), event.getStartTime(), event.getEndTime());
         event.setStatus(EventStatus.PUBLISHED);
 
@@ -312,11 +322,12 @@ public class EventService {
         event.setCapacity(request.capacity());
     }
 
-    private void assertNoConflicts(Event event, Venue venue) {
-        conflictService.assertVenueAvailable(
-                venue.getId(), event.getStartTime(), event.getEndTime(), event.getId());
-        conflictService.assertClubFree(
-                event.getClub().getId(), event.getStartTime(), event.getEndTime(), event.getId());
+    private void assertNoConflicts(Long clubId, Long venueId, Instant start, Instant end,
+                                   Long excludeEventId) {
+        // Venue first, then club: ConflictServiceImpl relies on this consistent
+        // lock order to avoid deadlocks between concurrent publishers.
+        conflictService.assertVenueAvailable(venueId, start, end, excludeEventId);
+        conflictService.assertClubFree(clubId, start, end, excludeEventId);
     }
 
     private VenueBooking upsertBooking(Event event, Venue venue, Instant start, Instant end) {

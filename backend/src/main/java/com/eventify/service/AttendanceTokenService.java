@@ -5,8 +5,9 @@ import java.time.Instant;
 /**
  * Attendance QR token contract (PRD §7.2).
  *
- * <p>This is developer-owned core logic. The implementation in this repository is
- * only a placeholder so the rest of the application can compile and run.
+ * <p>Tokens are stateless, signed and time-window based. The caller supplies
+ * the instant used for generation/validation so the window calculation is
+ * deterministic in tests.
  */
 public interface AttendanceTokenService {
 

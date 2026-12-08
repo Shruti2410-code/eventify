@@ -3,11 +3,11 @@ package com.eventify.service;
 import java.time.Instant;
 
 /**
- * Developer-owned conflict detection (PRD §7.1).
+ * Venue and club conflict detection (PRD §6.3, §7.1).
  *
- * <p>This interface must not be implemented by the coding agent. Only the
- * scaffolding is provided; {@link ConflictServiceImpl} contains no-op
- * placeholder bodies.
+ * <p>Implementations are called from {@code EventService.publish()} and
+ * {@code EventService.update()} inside the transaction that writes the venue
+ * booking. They must be implemented in a concurrency-safe way.
  */
 public interface ConflictService {
 
